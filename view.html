@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>عرض شواهد التقويم والاعتماد المدرسي</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--p:#4a3f8a;--p2:#6b5fc0;--bg:#f4f3fa;--card:#fff;--tx:#25223a;--mut:#7a7894;--ok:#1f9d63;--bd:#e0def0}
+*{box-sizing:border-box}
+body{margin:0;font-family:Cairo,system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+.hidden{display:none!important}
+.hero{background:linear-gradient(135deg,#4a3f8a,#6b5fc0);color:#fff;text-align:center;padding:22px 14px}
+.hero img{height:84px;width:84px;object-fit:contain;background:#fff;border-radius:16px;padding:6px;margin-bottom:8px}
+.hero h1{margin:4px 0;font-size:24px}
+.hero p{margin:2px 0;opacity:.9;font-size:14px}
+.wrap{max-width:1000px;margin:0 auto;padding:14px}
+.prog{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+.bar{height:10px;background:#e8e6f5;border-radius:6px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--ok);width:0}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.tabs button{font-family:inherit;border:2px solid transparent;background:var(--card);border-radius:12px;padding:12px 6px;font-weight:700;color:var(--p);cursor:pointer;font-size:14px}
+.tabs button.on{border-color:var(--p2);background:#efedfb}
+.tabs small{display:block;color:var(--mut);font-weight:400;font-size:11px;margin-top:3px}
+.grp{background:var(--card);border-radius:14px;margin-bottom:12px;overflow:hidden}
+.grp h3{margin:0;padding:10px 14px;background:#e4e1f5;color:var(--p);font-size:15px}
+.ind{padding:12px 14px;border-top:1px solid var(--bd)}
+.ind .h{display:flex;gap:10px;align-items:flex-start}
+.code{font-size:12px;color:var(--p2);font-weight:700;min-width:64px;direction:ltr;text-align:center;background:#efedfb;border-radius:8px;padding:3px 0}
+.txt{flex:1;font-size:14px;line-height:1.8}
+.cnt{font-size:12px;border-radius:20px;padding:3px 10px;background:#eee;color:var(--mut);white-space:nowrap}
+.cnt.has{background:#dff5ea;color:var(--ok);font-weight:700}
+.ev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.ev{background:#fff;border-radius:12px;overflow:hidden;border:1px solid var(--bd);display:flex;flex-direction:column}
+.ev .m{height:110px;background:#eee;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
+.ev img,.ev video{width:100%;height:100%;object-fit:cover}
+.ev .pdf{font-size:36px}
+.ev .i{padding:6px 8px;font-size:12px;word-break:break-word}
+.ev .note{color:var(--mut);margin-top:3px}
+.ev a{display:block;text-align:center;font-size:12px;padding:6px;margin:0 8px 8px;border-radius:8px;border:1px solid var(--bd);text-decoration:none;color:var(--p)}
+.lb{position:fixed;inset:0;background:#000d;z-index:30;display:flex;align-items:center;justify-content:center;padding:10px}
+.lb img{max-width:100%;max-height:100%;border-radius:8px}
+.msg{text-align:center;padding:60px 14px;color:var(--mut)}
+.star{color:#e8a23a;font-weight:700}
+.btn{font-family:inherit;border:0;border-radius:10px;padding:8px 14px;background:#fff;color:var(--p);font-weight:600;cursor:pointer;margin-top:8px}
+@media(max-width:600px){.tabs{grid-template-columns:1fr 1fr}.hero h1{font-size:19px}}
+.sec-h{background:var(--p);color:#fff;padding:12px 16px;border-radius:14px;margin:22px 0 10px;font-size:18px}
+@media print{.btn{display:none}body{background:#fff}.grp,.ind,.prog{break-inside:avoid}.ev video{display:none}}
+</style>
+</head>
+<body>
+<div id="msg" class="msg">جاري التحميل...</div>
+<div id="app" class="hidden">
+  <div class="hero">
+    <img id="logo" class="hidden">
+    <h1 id="school"></h1>
+    <p>ملف شواهد معايير التقويم والتصنيف والاعتماد المدرسي — مدارس التعليم العام</p>
+    <p id="stage"></p>
+    <button class="btn" onclick="window.print()">🖨 طباعة</button>
+  </div>
+  <div class="wrap">
+    <div class="prog">
+      <div style="display:flex;justify-content:space-between;font-weight:700"><span>المؤشرات المدعومة بشواهد</span><span id="pTxt"></span></div>
+      <div class="bar"><i id="pBar"></i></div>
+    </div>
+    <div id="list"></div>
+    <div style="font-size:12px;color:var(--mut);margin:10px 0"><span class="star">*</span> المؤشر يستهدف المدارس الأهلية والعالمية ولا ينطبق على المدارس الحكومية.</div>
+  </div>
+</div>
+<div id="lb" class="lb hidden" onclick="this.classList.add('hidden')"><img id="lbImg"></div>
+
+<script>
+const SB_URL='https://mdbgfebtsrbfjbfdagft.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1kYmdmZWJ0c3JiZmpiZmRhZ2Z0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NDgwNjcsImV4cCI6MjExMjIyNDA2N30.TzrpUcFtMVrD6hCKDe6GrpPM9dJLMhl3G_pSvcLhCj8';
+const BUCKET='acc-evidence';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+
+const DATA=[
+{t:'الإدارة المدرسية',groups:[
+ {n:'التخطيط',i:[
+  ['1-1-1-1','تضع المدرسة خطة تشغيلية شاملة وفق أهداف تطويرية محددة.'],
+  ['1-1-1-2','تتابع المدرسة تنفيذ خطتها التشغيلية، وتطورها بما يضمن تحقيق أهدافها.']]},
+ {n:'قيادة العملية التعليمية',i:[
+  ['1-2-1-1','تعزز المدرسة القيم الإسلامية، والهوية الوطنية.'],
+  ['1-2-1-2','تطبق المدرسة قيم مهنة التعليم وأخلاقياتها، وتتابع الالتزام بها.'],
+  ['1-2-1-3','تطبق المدرسة إجراءات محددة؛ لدعم الانضباط المدرسي، وتتابع الالتزام بها.'],
+  ['1-2-1-4','تنفذ المدرسة برامج وأنشطة تربوية داعمة للسلوك الإيجابي لدى المتعلمين، ومنهم ذوو الإعاقة والموهوبون، وتتابعها.'],
+  ['1-2-1-5','تنفذ المدرسة برامج وأنشطة إثرائية؛ لتطوير مواهب المتعلمين، وتهيئتهم للمستقبل، وتتابعها.']]},
+ {n:'المجتمع المدرسي',i:[
+  ['1-3-1-1','تعزز المدرسة بناء العلاقات الإيجابية والتعاون في المجتمع المدرسي.'],
+  ['1-3-1-2','تعزز المدرسة مشاركة الأسرة في تعلم أبنائهم، والتحضير لمستقبلهم.'],
+  ['1-3-1-3','تعزز المدرسة الشراكة المجتمعية؛ لدعم التعلم والتأثير الإيجابي في المجتمع.']]},
+ {n:'التطوير المؤسسي',i:[
+  ['1-4-1-1','توفر المدرسة كادرًا تعليميًا مكتملًا ومؤهلًا بما يتسق مع المهام الموكلة له.',1],
+  ['1-4-1-2','توفر المدرسة كادرًا إداريًا مكتملًا ومؤهلًا بما يتسق مع المهام الموكلة له.',1],
+  ['1-4-1-3','تظهر المدرسة الملاءة والاستدامة المالية.',1],
+  ['1-4-1-4','تدعم المدرسة منسوبيها للحصول على الرخصة المهنية، وتتابعه.'],
+  ['1-4-1-5','تدعم المدرسة التطوير المهني لمنسوبيها وفقًا لنتائج التقويم وتحليل احتياجاتهم.'],
+  ['1-4-1-6','تطبق المدرسة التقويم الذاتي المبني على المعايير المعتمدة من الهيئة بشكل مستمر.'],
+  ['1-4-1-7','تنفذ المدرسة خطة التحسين بناء على نتائج التقويم المدرسي، وتتابعها.']]},
+ {n:'حقوق المتعلم وحمايته',i:[
+  ['1-5-1-1','تلتزم المدرسة بالمحافظة على حقوق المتعلمين، وحمايتهم.'],
+  ['1-5-1-2','توفر المدرسة مناخًا آمنًا للتعلم والنمو نفسيًا واجتماعيًا.']]}
+]},
+{t:'التعليم والتعلم',groups:[
+ {n:'بناء خبرات التعلم',i:[
+  ['2-1-1-1','توفر المدرسة فرصًا متكافئة للتعلم تلبي احتياجات المتعلمين، ومنهم ذوو الإعاقة والموهوبون.'],
+  ['2-1-1-2','تدعم المدرسة تنفيذ المناهج بما يحقق نواتج التعلم المستهدفة.'],
+  ['2-1-1-3','تنوع المدرسة في إستراتيجيات التعليم والتعلم؛ لتلبية احتياجات المتعلمين، ودعم تعلمهم.'],
+  ['2-1-1-4','تفعل المدرسة التقنية الرقمية؛ لدعم تعلم المتعلمين وتلبية احتياجاتهم.'],
+  ['2-1-1-5','تنفذ المدرسة أنشطة تعلم تطبيقية ترتبط بحياة المتعلمين.'],
+  ['2-1-1-6','تنمي المدرسة المهارات القرائية والعددية الأساسية لدى المتعلمين.'],
+  ['2-1-1-7','تنمي المدرسة مهارات التفكير والبحث والابتكار لدى المتعلمين.'],
+  ['2-1-1-8','تنمي المدرسة المهارات العاطفية والاجتماعية لدى المتعلمين.'],
+  ['2-1-1-9','تعزز المدرسة دافعية المتعلمين للتعلم، والاستمتاع به.']]},
+ {n:'تقويم التعلم',i:[
+  ['2-2-1-1','تطبق المدرسة أساليب وأدوات تقويم متنوعة؛ للكشف عن مستويات أداء المتعلمين المختلفة.'],
+  ['2-2-1-2','تطبق المدرسة أساليب وأدوات متنوعة؛ لتقويم نواتج التعلم المستهدفة في مناهج التعليم.'],
+  ['2-2-1-3','تحلل المدرسة نتائج التقويم، وتوظفها في تحسين عمليات التعليم والتعلم والتقويم.'],
+  ['2-2-1-4','تقدم المدرسة التغذية الراجعة للمتعلمين وأولياء أمورهم، وتتابع تقدمهم بشكل مستمر.']]}
+]},
+{t:'نواتج التعلم',groups:[
+ {n:'التحصيل التعليمي',i:[
+  ['3-1-1-1','يحقق المتعلمون نتائج مرتفعة في مجال القراءة وفقًا للاختبارات الوطنية.'],
+  ['3-1-1-2','يحقق المتعلمون نتائج مرتفعة في مجال الرياضيات وفقًا للاختبارات الوطنية.'],
+  ['3-1-1-3','يحقق المتعلمون نتائج مرتفعة في مجال العلوم وفقًا للاختبارات الوطنية.'],
+  ['3-1-1-4','يحقق المتعلمون تقدمًا في مجال القراءة قياسًا على مستوى أداء المدرسة السابق في الاختبارات الوطنية.'],
+  ['3-1-1-5','يحقق المتعلمون تقدمًا في مجال الرياضيات قياسًا على مستوى أداء المدرسة السابق في الاختبارات الوطنية.'],
+  ['3-1-1-6','يحقق المتعلمون تقدمًا في مجال العلوم قياسًا على مستوى أداء المدرسة السابق في الاختبارات الوطنية.']]},
+ {n:'التطور الشخصي والصحي والاجتماعي',i:[
+  ['3-2-1-1','يظهر المتعلمون الاعتزاز بالقيم والهوية الوطنية.'],
+  ['3-2-1-2','يظهر المتعلمون اتجاهات إيجابية نحو ذواتهم والآخرين.'],
+  ['3-2-1-3','يظهر المتعلمون التزامًا بالممارسات الصحية السليمة.'],
+  ['3-2-1-4','يشارك المتعلمون في الأنشطة المجتمعية والأعمال التطوعية.'],
+  ['3-2-1-5','يلتزم المتعلمون بقواعد السلوك والانضباط المدرسي.'],
+  ['3-2-1-6','يظهر المتعلمون الاستقلالية والقدرة على التعلم الذاتي.'],
+  ['3-2-1-7','يظهر المتعلمون اعتزازًا بثقافتهم واحترامًا للتنوع الثقافي في المجتمع.']]}
+]},
+{t:'البيئة المدرسية',groups:[
+ {n:'المبنى المدرسي',i:[
+  ['4-1-1-1','توفر المدرسة مبنى تعليمي يستوفي المواصفات والاشتراطات المعتمدة من حيث النوع والخدمات المساندة.'],
+  ['4-1-1-2','تنظيم مبنى المدرسة ملائم لعدد المتعلمين وخصائص المرحلة العمرية، ومنهم ذوو الإعاقة.'],
+  ['4-1-1-3','تتوافر فصول ومعامل ملائمة للعملية التعليمية تلبي احتياجات المتعلمين، ومنهم ذوو الإعاقة.'],
+  ['4-1-1-4','تلبي المرافق والتجهيزات والخدمات المساندة احتياجات المتعلمين، ومنهم ذوو الإعاقة.']]},
+ {n:'الأمن والسلامة',i:[
+  ['4-2-1-1','تتوافر في مبنى المدرسة ومرافقها جميع متطلبات الأمن والسلامة.'],
+  ['4-2-1-2','تتابع المدرسة صيانة المبنى، وجميع مرافقه وتجهيزاته بشكل دوري.'],
+  ['4-2-1-3','تتابع المدرسة نظافة المبنى المدرسي، وجميع مرافقه بشكل مستمر.']]}
+]}];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let byCode={};
+
+(async function(){
+  const t=new URLSearchParams(location.search).get('t');
+  if(!t){$('msg').textContent='الرابط غير صحيح';return;}
+  const {data,error}=await sb.rpc('acc_get_share',{p_token:t});
+  if(error||!data){$('msg').textContent='هذا الرابط غير متاح أو تم إيقافه.';return;}
+  $('school').textContent=data.school_name||'ملف الشواهد';
+  document.title=(data.school_name||'')+' - شواهد التقويم والاعتماد';
+  $('stage').textContent=data.stage?'المرحلة: '+data.stage:'';
+  const ev=data.evidence||[];
+  const paths=ev.map(e=>e.file_path); if(data.logo_path) paths.push(data.logo_path);
+  let map={};
+  if(paths.length){
+    const {data:urls}=await sb.storage.from(BUCKET).createSignedUrls(paths,3600*6);
+    (urls||[]).forEach(u=>map[u.path]=u.signedUrl);
+  }
+  if(data.logo_path&&map[data.logo_path]){$('logo').src=map[data.logo_path];$('logo').classList.remove('hidden');}
+  ev.forEach(e=>{e.url=map[e.file_path];(byCode[e.indicator_code]=byCode[e.indicator_code]||[]).push(e);});
+  $('msg').classList.add('hidden'); $('app').classList.remove('hidden');
+  render();
+})();
+
+function stats(s){const c=s.groups.flatMap(g=>g.i.map(x=>x[0]));return [c.filter(k=>byCode[k]).length,c.length];}
+function render(){
+  const all=DATA.flatMap(s=>s.groups.flatMap(g=>g.i.map(x=>x[0])));
+  const done=all.filter(k=>byCode[k]).length;
+  $('pTxt').textContent=done+' / '+all.length+' ('+Math.round(done/all.length*100)+'%)';
+  $('pBar').style.width=(done/all.length*100)+'%';
+  $('list').innerHTML=DATA.map(s=>{const [a,b]=stats(s);return `<h2 class="sec-h">${esc(s.t)} <small style="font-weight:400;font-size:13px;opacity:.85">(${a} / ${b} مؤشر بشواهد)</small></h2>`+
+    s.groups.map(g=>`<div class="grp"><h3>${esc(g.n)}</h3>${g.i.map(x=>{
+      const list=byCode[x[0]]||[];
+      return `<div class="ind"><div class="h"><span class="code">${x[0]}</span><span class="txt">${x[2]?'<span class="star">*</span> ':''}${esc(x[1])}</span><span class="cnt ${list.length?'has':''}">${list.length?list.length+' شاهد':'لا توجد شواهد'}</span></div>
+      ${list.length?`<div class="ev-grid">${list.map(card).join('')}</div>`:''}</div>`}).join('')}</div>`).join('')}).join('');
+}
+function card(e){
+  const t=e.file_type||'', u=e.url||'#';
+  const m=t.startsWith('image/')?`<div class="m" onclick="zoom('${u}')"><img src="${u}" loading="lazy"></div>`
+    :t.startsWith('video/')?`<div class="m"><video src="${u}#t=0.1" controls preload="metadata"></video></div>`
+    :`<div class="m" onclick="window.open('${u}','_blank')"><div class="pdf">📄</div></div>`;
+  return `<div class="ev">${m}<div class="i">${esc(e.file_name)}${e.note?`<div class="note">${esc(e.note)}</div>`:''}</div><a href="${u}" target="_blank" rel="noopener">فتح</a></div>`;
+}
+function zoom(u){$('lbImg').src=u;$('lb').classList.remove('hidden');}
+</script>
+</body>
+</html>
